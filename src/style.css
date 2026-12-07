@@ -35,3 +35,6 @@ h1 span { color: #ff6a1a; }
 .small { font-size: 11px; opacity: .6; margin-top: 4px; letter-spacing: 1px; }
 #flash { position: absolute; top: 22%; width: 100%; text-align: center; font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: 4px; opacity: 0; transition: opacity .3s; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
 #flash.show { opacity: 1; }
+#tracks { display: flex; gap: 10px; margin-bottom: 18px; }
+#tracks button { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.25); padding: 9px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; }
+#tracks button.on { background: #fff; color: #111; font-weight: 700; }

@@ -52,10 +52,6 @@ export class CarModel {
     };
     this.paintMaterials = paintMat;
     if (paint) this.setPaint(paint);
-    // brake light glow: a small emissive strip at the rear
-    const bl = new THREE.Mesh(new THREE.PlaneGeometry(this.geo.size.W * 0.8, 0.08), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0 }));
-    bl.position.set(0, 0.78, -this.geo.size.L / 2 - 0.02); bl.rotation.y = Math.PI;
-    this.brakeLight = bl; this.body.add(bl);
   }
 
   setPaint(color) { for (const m of this.paintMaterials) { m.color.set(color); } }
@@ -64,7 +60,7 @@ export class CarModel {
   update(car, braking) {
     const sh = Math.sin(car.h), ch = Math.cos(car.h);
     this.root.position.set(car.x - sh * car.cgOffset, car.y, car.z - ch * car.cgOffset);
-    this.root.rotation.y = car.h;
+    this.root.rotation.set(-Math.atan(car.slopeFwd || 0), car.h, 0, 'YXZ');
     // body roll and pitch from accelerations
     const roll = THREE.MathUtils.clamp(-car.ay * 0.0045, -0.05, 0.05);
     const pitch = THREE.MathUtils.clamp(-car.ax * 0.0035, -0.035, 0.035);
@@ -73,6 +69,5 @@ export class CarModel {
       w.spin.rotation.x = car.wheelAngle;
       if (k[0] === 'F') w.steer.rotation.y = car.steer;
     }
-    this.brakeLight.material.opacity = braking ? 0.85 : 0;
   }
 }

@@ -180,7 +180,8 @@ export class Car {
     const Fx = Fxr + Fxf * cs - Fyf * sn - drag;
     const Fy = Fyr + Fyf * cs + Fxf * sn;
     const Mz = this.a * (Fyf * cs + Fxf * sn) - this.b * Fyr;
-    const axb = Fx / m, ayb = Fy / m;
+    const slope = env.slope || 0;
+    const axb = Fx / m - G * slope / Math.sqrt(1 + slope * slope), ayb = Fy / m;
     this.vx += (axb + this.vy * this.r) * dt;
     this.vy += (ayb - this.vx * this.r) * dt;
     this.r += Mz / this.Iz * dt;

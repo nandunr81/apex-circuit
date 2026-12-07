@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
-import { Track, WALL, ROAD_HALF } from './track.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { Track } from './track.js';
+import { Terrain } from './terrain.js';
+import { buildForest } from './forest.js';
 import { Car, CAR_SPECS } from './car.js';
 import { CarModel, loadCarTemplate } from './carModel.js';
 import { input } from './input.js';
@@ -15,56 +17,65 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.55;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 9000);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-// afternoon sky + sun
-const sky = new Sky(); sky.scale.setScalar(10000); scene.add(sky);
-const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 32), THREE.MathUtils.degToRad(235));
-Object.assign(sky.material.uniforms, {}); sky.material.uniforms.sunPosition.value.copy(sun);
-sky.material.uniforms.turbidity.value = 6; sky.material.uniforms.rayleigh.value = 1.6;
-sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
-const pmrem = new THREE.PMREMGenerator(renderer);
-const envScene = new THREE.Scene(); const envSky = new Sky(); envSky.scale.setScalar(1000); envSky.material.uniforms.sunPosition.value.copy(sun);
-envSky.material.uniforms.turbidity.value = 6; envSky.material.uniforms.rayleigh.value = 1.6; envScene.add(envSky);
-scene.environment = pmrem.fromScene(envScene).texture;
-scene.fog = new THREE.Fog(0xb9c7d6, 250, 1400);
+// ---------------- tracks ----------------
+const TRACKS = {
+  orange: { file: 'orange', name: 'Apex International', autoStart: true, width: 11, verge: 7, laps: 2, banner: 'APEX CIRCUIT', spacing: 1 },
+  nordschleife: { file: 'nordschleife', name: 'Nürburgring Nordschleife', width: 9, verge: 2.6, laps: 1, banner: 'NORDSCHLEIFE', spacing: 2, kerbCurv: 0.02, dem: true },
+};
+const trackId = TRACKS[params.get('track')] ? params.get('track') : 'orange';
+const TDEF = TRACKS[trackId];
 
-const hemi = new THREE.HemisphereLight(0xbfd6ff, 0x4a5a32, 0.55); scene.add(hemi);
-const sunLight = new THREE.DirectionalLight(0xfff1dc, 2.6);
+// ---------------- sky, sun, fog ----------------
+// sun direction matches the sun in the HDR sky (afternoon, high cloud)
+const sun = new THREE.Vector3(0.55, 0.62, 0.40).normalize();
+scene.fog = new THREE.FogExp2(0xb4bfcc, trackId === 'nordschleife' ? 0.00038 : 0.0006);
+const hemi = new THREE.HemisphereLight(0xc4d6f0, 0x4a5530, 0.35); scene.add(hemi);
+const sunLight = new THREE.DirectionalLight(0xfff0dc, 3.0);
 sunLight.castShadow = true; sunLight.shadow.mapSize.set(2048, 2048);
-Object.assign(sunLight.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 300 });
-sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.03;
+Object.assign(sunLight.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 400 });
+sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.04;
 scene.add(sunLight, sunLight.target);
+async function loadSky() {
+  const hdr = await new RGBELoader().loadAsync('assets/sky/sky_1k.hdr');
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = hdr; scene.backgroundIntensity = 0.85;
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentIntensity = 0.7;
+}
 
 // ---------------- game state ----------------
 const DT = 1 / 120;
-let track, car, model, audio = new EngineAudio(), autopilot = null;
+let track, terrain, car, model, audio = new EngineAudio(), autopilot = null;
 let state = 'loading'; // loading | ready | driving | paused
 const lap = { hint: 0, q: {}, prevS: 0, current: null, startTime: 0, last: null, best: null, count: 0, maxS: 0, valid: true };
 let camMode = 0; const camModes = ['Chase', 'Far chase', 'Hood', 'Bumper'];
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let simTime = 0;
 
-async function loadTrack(name) {
-  const def = await (await fetch(`src/tracks/${name}.json`)).json();
+async function loadTrack() {
+  const def = await (await fetch(`src/tracks/${TDEF.file}.json`)).json();
   const pts = def.points || def;
-  // find the longest straight and put the start line 35% of the way along it
-  let t = new Track({ points: pts });
+  const base = { points: pts, widths: def.widths, width: TDEF.width, verge: TDEF.verge, spacing: TDEF.spacing, kerbCurv: TDEF.kerbCurv, banner: TDEF.banner, name: TDEF.name };
+  if (!TDEF.autoStart) return new Track(base);
+  // invented tracks: put the start line 35% along the longest straight, run it left-to-right on the map
+  let t = new Track(base);
   const n = t.n; let best = 0, bestScore = Infinity; const win = 120;
   for (let i = 0; i < n; i++) { let s = 0; for (let o = 0; o < win; o += 2) s += Math.abs(t.curv[(i + o) % n]); if (s < bestScore) { bestScore = s; best = i; } }
   let startIdx = (best + Math.floor(win * 0.35)) % n;
-  const reverse = t.tan[startIdx].x < 0; // run the main straight left-to-right on the map
+  const reverse = t.tan[startIdx].x < 0;
   if (reverse) startIdx = n - 1 - startIdx;
-  return new Track({ points: pts, reverse, startFrac: startIdx / n, name });
+  return new Track({ ...base, reverse, startFrac: startIdx / n });
 }
 
 function placeOnGrid(slot = 0) {
-  const n = track.n, back = 12 + slot * 8;
+  const n = track.n, back = Math.round((12 + slot * 8) / (TDEF.spacing || 1));
   const i = (n - back) % n, p = track.pts[i], tn = track.tan[i], nn = track.nor[i];
   const side = slot % 2 ? -2.2 : 2.2;
   car.reset(p.x + nn.x * side, p.z + nn.z * side, Math.atan2(tn.x, tn.z), p.y);
@@ -78,27 +89,39 @@ function resetToTrack() {
   lap.valid = false;
 }
 
+const tick = () => new Promise(r => setTimeout(r, 0));
 async function init() {
-  const prog = $('loadbar');
-  track = await loadTrack(params.get('track') || 'orange');
+  const prog = $('loadbar'), txt = $('loadtext');
+  const step = (pct, msg) => { prog.style.width = pct + '%'; txt.textContent = msg; return tick(); };
+  await step(5, 'Loading sky…'); await loadSky();
+  await step(12, 'Building track…');
+  track = await loadTrack();
   track.build(scene);
-  prog.style.width = '30%';
+  await step(25, TDEF.dem ? 'Loading Eifel terrain…' : 'Shaping terrain…');
+  const grid = TDEF.dem ? await Terrain.loadDEM(TDEF.file) : Terrain.procedural(track);
+  terrain = new Terrain(grid, track, TDEF.dem ? { clearing: 0.3, forestEdge: 14, openNear: [track.pts[0].x, track.pts[0].z, 700] } : { clearing: 0.4, forestEdge: 30 });
+  terrain.build(scene);
+  await step(45, 'Growing the forest…');
+  buildForest(scene, renderer, terrain, sun, { minDist: TDEF.dem ? 12 : 26, maxDist: TDEF.dem ? 420 : 500 });
+  await step(70, 'Loading car…');
   const carId = params.get('car') || 'm3gtr';
   const spec = CAR_SPECS[carId];
-  const gltf = await loadCarTemplate(spec.file, e => { if (e.total) prog.style.width = (30 + 65 * e.loaded / e.total) + '%'; });
+  const gltf = await loadCarTemplate(spec.file, e => { if (e.total) prog.style.width = (70 + 28 * e.loaded / e.total) + '%'; });
   model = new CarModel(gltf, params.get('paint') ? '#' + params.get('paint') : spec.paint);
   scene.add(model.root);
   car = new Car(spec, model.geo);
   placeOnGrid(0);
   if (params.has('autopilot')) autopilot = new Driver(track, car, 1);
-  $('trackname').textContent = `Apex International · ${Math.round(track.length)} m`;
+  $('trackname').textContent = `${TDEF.name} · ${(track.length / 1000).toFixed(2)} km`;
   $('carname').textContent = spec.name;
+  for (const b of document.querySelectorAll('[data-track]')) b.classList.toggle('on', b.dataset.track === trackId);
   prog.style.width = '100%';
   state = 'ready';
   $('loading').classList.add('hidden'); $('start').classList.remove('hidden');
   snapCamera();
-  window.__game = { track, car, lap, get state() { return state; }, start, setAutopilot: v => autopilot = v ? new Driver(track, car, 1) : null };
+  window.__game = { track, terrain, car, lap, get state() { return state; }, start, setAutopilot: v => autopilot = v ? new Driver(track, car, 1) : null };
 }
+for (const b of document.querySelectorAll('[data-track]')) b.addEventListener('click', e => { e.stopPropagation(); const u = new URL(location.href); u.searchParams.set('track', b.dataset.track); location.href = u.toString(); });
 
 function start() {
   if (state !== 'ready' && state !== 'paused') return;
@@ -119,10 +142,13 @@ function physicsStep(dt) {
   const inp = autopilot ? autopilot.control(ctl) : input;
   // surface under the car
   const q = track.query(car.x, car.z, lap.hint, lap.q); lap.hint = q.i;
-  const off = Math.abs(q.lateral) - ROAD_HALF;
+  const off = Math.abs(q.lateral) - q.half;
   car.surface = off > 1.3 ? 0.72 : 1;
-  car.y += (q.y - car.y) * Math.min(1, dt * 20);
-  car.step(dt, inp, { gripScale: 1 });
+  car.y = q.y;
+  const tn = track.tan[q.i];
+  const fwdDot = Math.sin(car.h) * tn.x + Math.cos(car.h) * tn.z;
+  car.slopeFwd = q.slope * fwdDot;
+  car.step(dt, inp, { gripScale: 1, slope: car.slopeFwd });
   if (off > 1.3 && car.speed > 1) { car.vx *= 1 - 0.35 * dt; car.vy *= 1 - 0.6 * dt; }
   // barrier collision
   const q2 = track.query(car.x, car.z, lap.hint, {});
@@ -159,7 +185,7 @@ function physicsStep(dt) {
     lap.current = null; // reversed over the line
   }
   lap.prevS = s;
-  if (off > 3.5) lap.valid = lap.current === null ? lap.valid : false; // all four wheels well off track
+  if (off > 3.5 && TDEF.verge > 4) lap.valid = lap.current === null ? lap.valid : false; // all four wheels well off track
   simTime += dt;
 }
 
@@ -184,14 +210,14 @@ function desiredCamera(outPos, outLook) {
 function snapCamera() { desiredCamera(camPos, camLook); camera.position.copy(camPos); camera.lookAt(camLook); }
 const tmpP = new THREE.Vector3(), tmpL = new THREE.Vector3();
 function updateCamera(dt) {
-  if (params.get('cam') === 'top') { const c = model.root.position; camera.position.set(c.x, +(params.get('h') || 120), c.z + 1); camera.lookAt(c); camera.fov = 60; camera.updateProjectionMatrix(); sunLight.position.copy(c).addScaledVector(sun, 120); sunLight.target.position.copy(c); return; }
+  if (params.get('cam') === 'top') { const c = model.root.position; camera.position.set(c.x, +(params.get('h') || 120), c.z + 1); camera.lookAt(c); camera.fov = 60; camera.updateProjectionMatrix(); sunLight.position.copy(c).addScaledVector(sun, 200); sunLight.target.position.copy(c); return; }
   desiredCamera(tmpP, tmpL);
   const k = camMode >= 2 ? 1 : 1 - Math.exp(-dt * 7);
   camPos.lerp(tmpP, k); camLook.lerp(tmpL, camMode >= 2 ? 1 : 1 - Math.exp(-dt * 14));
   camera.position.copy(camPos); camera.lookAt(camLook);
   camera.fov = 60 + Math.min(14, car.speed * 0.12) * (camMode < 2 ? 1 : 0.5); camera.updateProjectionMatrix();
   // keep the shadow camera centred on the car
-  sunLight.position.copy(model.root.position).addScaledVector(sun, 120);
+  sunLight.position.copy(model.root.position).addScaledVector(sun, 200);
   sunLight.target.position.copy(model.root.position);
 }
 
