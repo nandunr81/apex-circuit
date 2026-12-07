@@ -1,0 +1,37 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff; user-select: none; }
+canvas { display: block; }
+.hidden { display: none !important; }
+.overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(10,12,18,.55), rgba(10,12,18,.9)); z-index: 10; text-align: center; padding: 20px; }
+h1 { font-size: 64px; letter-spacing: 8px; margin: 0 0 12px; font-weight: 900; font-style: italic; }
+h1 span { color: #ff6a1a; }
+.sub { opacity: .85; font-size: 18px; margin: 0 0 26px; }
+#go { font-size: 20px; padding: 14px 34px; border: 0; border-radius: 4px; background: #ff6a1a; color: #111; font-weight: 800; cursor: pointer; letter-spacing: 1px; text-transform: uppercase; }
+#go:hover { background: #ff8a45; }
+.keys { margin: 30px auto 10px; border-collapse: collapse; font-size: 14px; opacity: .9; }
+.keys td { padding: 4px 12px; text-align: left; }
+.keys td:nth-child(odd) { color: #ff9a5c; font-weight: 700; text-align: right; }
+.credits { position: absolute; bottom: 12px; left: 0; right: 0; font-size: 11px; opacity: .55; padding: 0 20px; }
+#loadtrack { width: 320px; height: 6px; background: #2a2e38; border-radius: 3px; overflow: hidden; margin: 10px 0; }
+#loadbar { width: 5%; height: 100%; background: #ff6a1a; transition: width .2s; }
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+#timing { position: absolute; top: 18px; left: 18px; background: rgba(12,14,20,.62); padding: 10px 16px; border-left: 4px solid #ff6a1a; min-width: 220px; }
+#timing .row { display: flex; justify-content: space-between; gap: 20px; font-size: 15px; line-height: 1.6; }
+#timing .row span { opacity: .7; letter-spacing: 1px; }
+#timing .row b { font-variant-numeric: tabular-nums; }
+#timing .big b { font-size: 24px; color: #fff; }
+#timing b.invalid { color: #ff4d4d; text-decoration: line-through; }
+#dash { position: absolute; right: 24px; bottom: 22px; width: 260px; background: rgba(12,14,20,.62); padding: 12px 16px; border-right: 4px solid #ff6a1a; }
+#rpmbar { height: 8px; background: #2b2f3a; border-radius: 4px; overflow: hidden; }
+#rpmfill { height: 100%; width: 0; background: linear-gradient(90deg, #3ad17a, #ffd23f 70%, #ff6a1a); }
+#rpmfill.red { background: #ff3030; }
+#dashrow { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 6px; }
+#gearbox { text-align: center; }
+#gear { font-size: 54px; font-weight: 900; line-height: 1; color: #ff6a1a; font-style: italic; }
+#mode { font-size: 10px; letter-spacing: 2px; opacity: .7; }
+#speedbox { text-align: right; }
+#speed { font-size: 58px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; font-style: italic; }
+.unit { font-size: 12px; opacity: .7; letter-spacing: 1px; }
+.small { font-size: 11px; opacity: .6; margin-top: 4px; letter-spacing: 1px; }
+#flash { position: absolute; top: 22%; width: 100%; text-align: center; font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: 4px; opacity: 0; transition: opacity .3s; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+#flash.show { opacity: 1; }

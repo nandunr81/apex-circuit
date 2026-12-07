@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apex Circuit</title>
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
+</script>
+</head>
+<body>
+<div id="hud">
+  <div id="timing">
+    <div class="row"><span>LAP</span><b id="laps">0</b></div>
+    <div class="row big"><span>TIME</span><b id="cur">--:--.---</b></div>
+    <div class="row"><span>LAST</span><b id="last">--:--.---</b></div>
+    <div class="row"><span>BEST</span><b id="best">--:--.---</b></div>
+  </div>
+  <div id="dash">
+    <div id="rpmbar"><div id="rpmfill"></div></div>
+    <div id="dashrow">
+      <div id="gearbox"><div id="gear">N</div><div id="mode">AUTO</div></div>
+      <div id="speedbox"><div id="speed">0</div><div class="unit">km/h</div></div>
+    </div>
+    <div class="small"><span id="rpm">0</span> rpm · <span id="cam">Chase</span></div>
+  </div>
+  <div id="flash"></div>
+</div>
+<div id="loading" class="overlay">
+  <h1>APEX <span>CIRCUIT</span></h1>
+  <div id="loadtrack"><div id="loadbar"></div></div>
+  <p id="loadtext">Loading track and car…</p>
+</div>
+<div id="start" class="overlay hidden">
+  <h1>APEX <span>CIRCUIT</span></h1>
+  <p class="sub"><span id="trackname"></span> · <span id="carname"></span> · Practice</p>
+  <button id="go" type="button">Click or press Enter to drive</button>
+  <table class="keys">
+    <tr><td>↑ / W</td><td>Throttle</td><td>↓ / S</td><td>Brake / reverse</td></tr>
+    <tr><td>← → / A D</td><td>Steer</td><td>Space</td><td>Handbrake</td></tr>
+    <tr><td>M</td><td>Auto / manual gears</td><td>E / Q</td><td>Shift up / down</td></tr>
+    <tr><td>C</td><td>Camera</td><td>R</td><td>Back on track</td></tr>
+    <tr><td>Esc / P</td><td>Pause</td><td></td><td></td></tr>
+  </table>
+  <p class="credits">Car models: “BMW M3 Need for speed Most Wanted” by memoov (CC BY 4.0) · “2025 BMW M3 CS Touring” and “1983 Toyota Sprinter Trueno GT-Apex (AE86)” by OUTPISTON (CC BY-NC-SA 4.0). Modified: repainted, badges removed, optimised. Not affiliated with any car maker or game.</p>
+</div>
+<div id="pause" class="overlay hidden"><h1>PAUSED</h1><p>Press Esc or click to continue</p></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
